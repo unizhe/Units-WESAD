@@ -6,9 +6,9 @@ from torch.utils.data import Dataset
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
 import wandb
 
-from WESAD.constants import PREPROCESSED_CSV as WESAD_CSV
-from DREAMER.constants import PREPROCESSED_CSV as DREAMER_CSV
-from HCI.constants import PREPROCESSED_CSV as HCI_CSV
+from data.WESAD.constants import PREPROCESSED_CSV as WESAD_CSV
+from data.DREAMER.constants import PREPROCESSED_CSV as DREAMER_CSV
+from data.HCI.constants import PREPROCESSED_CSV as HCI_CSV
 
 BVP_FEATURES = ['HR_BVP', 'HRV_BVP']
 ECG_FEATURES = ['HR_ECG', 'HRV_ECG']
@@ -164,6 +164,7 @@ class FeaturesUniTS(Features):
             step=step
         )
         self.win_size = win_size
+        self.main_features_idxs = np.arange(self.split.shape[1])
 
     def __len__(self):
         return len(self.split) - self.win_size + 1

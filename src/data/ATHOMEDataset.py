@@ -1,3 +1,4 @@
+from typing import Union
 from datetime import datetime, timedelta
 import os
 import numpy as np
@@ -30,7 +31,7 @@ class ATHOMEFeatures(Dataset):
             flag="train",
             k_split=5,
             k=0,
-            scaler: StandardScaler | MinMaxScaler | RobustScaler = None,
+            scaler: Union[StandardScaler, MinMaxScaler, RobustScaler] = None,
             use_cache: bool = True,
             perc_threshold: float = 0.5,
         ):

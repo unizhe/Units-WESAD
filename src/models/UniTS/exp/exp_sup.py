@@ -11,6 +11,7 @@ from utils.ddp import get_world_size, is_main_process, gather_tensors_from_all_g
 
 from sklearn.metrics import roc_auc_score, average_precision_score, precision_score, recall_score, f1_score, confusion_matrix, classification_report, cohen_kappa_score
 
+import wandb
 import torch
 import torch.nn as nn
 from torch import optim
@@ -389,6 +390,8 @@ class Exp_All_Task(object):
             )
             pbar.set_postfix({'train_loss': train_loss})
             print(f"** Epoch {epoch+1} train loss: {train_loss}")
+            if wandb.run is not None:
+                wandb.log({'train_loss': train_loss, 'epoch': epoch + 1})
 
             # we report the results of last epoch and not find the best epoch based on val set, since some datasets do not have val set
 
@@ -756,7 +759,7 @@ class Exp_All_Task(object):
                 )
                 # criterion
                 score = anomaly_criterion(batch_x, outputs)
-                score = test_data[0].features_per_anomaly(score, ignore=ignore) # Get only relevant features for the anomaly
+                score = score[:, :, test_data[0].main_features_idxs] # Get only relevant features for the anomaly
                 score = torch.mean(score, dim=-1)
                 score = score.detach().cpu()
                 attens_energy.append(score)
@@ -771,16 +774,17 @@ class Exp_All_Task(object):
         attens_energy = []
         test_labels = []
         reconstructed = []
+        test_datap = []  # <--- 新增这一行
         for i, (batch_x, batch_y) in tqdm(enumerate(test_loader), total=len(test_loader), desc='Testing (compute energy on test set)', position=1, leave=False):
             batch_x = batch_x.float().to(self.device_id)
             # reconstruction
             outputs = self.model(batch_x, None, None, None,
                                  task_id=task_id, task_name='anomaly_detection')
             reconstructed.append(outputs.detach().cpu().numpy())
-            
+            test_datap.append(batch_x.detach().cpu().numpy()) # <--- 新增这一行
             # criterion
             score = anomaly_criterion(batch_x, outputs)
-            score = test_data[0].features_per_anomaly(score, ignore=ignore)
+            score = score[:, :, test_data[0].main_features_idxs]
             score = torch.mean(score, dim=-1)
             score = score.detach().cpu()
             attens_energy.append(score)
@@ -800,6 +804,8 @@ class Exp_All_Task(object):
         # AUC metrics
         auc_roc = roc_auc_score(gt, test_energy)
         auc_pr = average_precision_score(gt, test_energy)
+        if wandb.run is not None:
+            wandb.log({'AUC_ROC': auc_roc, 'AUC_PR': auc_pr, 'epoch': epoch})
 
         print({
             "AUC_ROC": auc_roc,
@@ -837,6 +843,14 @@ class Exp_All_Task(object):
             MIoU = 0.5 * (tp / (tp + fp + fn) + tn / (tn + fn + fp))
             fnr = fn / (fn + tp)
             tnr = tn / (tn + fp)
+            if wandb.run is not None:
+                wandb.log({
+                    f'f1_score_ar{anomaly_ratio}': f_score,
+                    f'precision_ar{anomaly_ratio}': precision,
+                    f'recall_ar{anomaly_ratio}': recall,
+                    f'accuracy_ar{anomaly_ratio}': accuracy,
+                    'epoch': epoch
+                })
             fpr = fp / (fp + tn)
             tpr = tp / (tp + fn)
 
@@ -871,6 +885,24 @@ class Exp_All_Task(object):
                 reconstructed = np.concatenate(reconstructed, axis=0)
                 return f_score, precision, recall, accuracy, gt, pred, reconstructed, test_energy, threshold
 
+        # === 手动插入：强制保存数据 ===
+        print(f"Saving results for {data_task_name} to {self.path}/results")
+        save_dir = os.path.join(self.path, 'results', data_task_name)
+        os.makedirs(save_dir, exist_ok=True)
+
+        # 处理并保存原始数据
+        if len(test_datap) > 0:
+          test_datap_concat = np.concatenate(test_datap, axis=0)
+          np.save(os.path.join(save_dir, 'data.npy'), test_datap_concat)
+
+        # 保存预测分数和标签
+        np.save(os.path.join(save_dir, 'pred.npy'), test_energy)
+        np.save(os.path.join(save_dir, 'gt.npy'), gt)
+
+        # 保存时间文件
+        with open(os.path.join(save_dir, 'first_date.txt'), 'w') as f:
+          f.write('2022-01-01 00:00:00')
+        # ===========================
         return f_score, precision, recall, accuracy
 
     def test_contextual_anomaly_detection(self, config, setting, test_data, test_loader_set, data_task_name, task_id, epoch=None):

@@ -1,3 +1,4 @@
+from typing import Union
 import os
 import numpy as np
 import pandas as pd
@@ -35,7 +36,7 @@ REMOVE_BEFORE = True # Remove data before the first sleep phase
 class ATHOMESleepDataset(Dataset):
     def __init__(
             self,
-            patient_id: str | int = "0",
+            patient_id: Union[str, int] = "0",
             data_csv: str = ATHOME_CSV,
             sleep_phases_csv: str = ATHOME_SLEEP_PHASES_CSV,
             win_size: int = 15,  # 15-minute windows by default
@@ -479,7 +480,7 @@ class ATHOMESleepUniTS(ATHOMESleepDataset):
             k=0,
             data_csv=ATHOME_CSV,
             sleep_phases_csv=ATHOME_SLEEP_PHASES_CSV,
-            patient_id: str | int = "0",
+            patient_id: Union[str, int] = "0",
             use_cache=True,
             binary=False,  # Add binary parameter
         ):

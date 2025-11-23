@@ -1,3 +1,18 @@
+import sys
+import os
+
+# --- 开始修改 ---
+# 1. 设置 BASE_PATH 环境变量
+#    (__file__ 路径是 '.../src/models/UniTS/run.py')
+#    我们要找到项目的根目录 '...' (ai-on-the-pulse)
+base_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+os.environ["BASE_PATH"] = base_path
+
+# 2. 将 'src' 目录 (base_path/src) 添加到 Python 路径中
+src_path = os.path.join(base_path, 'src')
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
+# --- 修改结束 ---
 import argparse
 import torch
 from exp.exp_sup import Exp_All_Task as Exp_All_Task_SUP
@@ -122,9 +137,10 @@ if __name__ == '__main__':
 
     win_size = 5
     # For each learning rate
-    for lr in [5e-5, 1e-5, 5e-4, 1e-4, 5e-3]:
+    #for lr in [5e-5, 1e-5, 5e-4, 1e-4, 5e-3]:
+    for lr in [1e-4]:
         # For each source signal (ECG, BVP)
-        for source in ['ECG', 'BVP']:
+        for source in ['BVP']:
             # For each fold of the dataset, train and test the model
             for k in range(5):
                 # Set seed to ensure reproducibility

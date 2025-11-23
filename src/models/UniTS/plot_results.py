@@ -58,7 +58,8 @@ def plot_results(file_name: str, anomaly_id: int):
     script_dir = os.path.dirname(__file__)
     path = os.path.join(
         script_dir,
-        "checkpoints/contextual_anomaly_detection_UniTS_sup__UniTS_All_ftM_dm128_el3_Exp_0/results"
+        #"checkpoints/contextual_anomaly_detection_UniTS_sup__UniTS_All_ftM_dm128_el3_Exp_0/results"
+        "checkpoints/anomaly_detection_UniTS_sup__UniTS_All_ftM_dm128_el3_Exp_0/results"
     )
     
     # Select anomaly type from predefined constants
@@ -70,6 +71,14 @@ def plot_results(file_name: str, anomaly_id: int):
         anomaly_type = ATHOME_ANOMALIES[anomaly_id]
         rel_features = main_features[anomaly_type]
         freq = "1T"   # 1-minute intervals
+    # --- [新增] WESAD 适配代码开始 ---
+    elif file_name == "WESAD":
+        anomaly_type = ""  # WESAD 结果文件夹通常没有后缀
+        # 你提到使用的是 BVP 信号，因此特征应该是心率和心率变异性
+        rel_features = ["HR_BVP", "HRV_BVP"] 
+        # WESAD 预处理时的窗口步长通常为 10 秒
+        freq = "10S" 
+    # --- [新增] WESAD 适配代码结束 ---
     else:
         raise ValueError(f"Data {file_name} not supported")
     len_features = len(rel_features)
@@ -78,14 +87,22 @@ def plot_results(file_name: str, anomaly_id: int):
     if anomaly_type.startswith("SLP_") or anomaly_type.startswith("ACT_"):
         freq = "1D"
     
+    # --- [修改] 文件夹路径逻辑开始 ---
+    if file_name == "WESAD":
+        folder_name = file_name
+    else:
+        folder_name = f"{file_name}_{anomaly_type}"
+    
     # Load prediction, data, and ground truth arrays
-    pred = np.load(f"{path}/{file_name}_{anomaly_type}/pred.npy")
-    data = np.load(f"{path}/{file_name}_{anomaly_type}/data.npy")
-    gt = np.load(f"{path}/{file_name}_{anomaly_type}/gt.npy")
+    # 注意：这里要把原本的 f"{file_name}_{anomaly_type}" 替换为上面的 folder_name
+    pred = np.load(f"{path}/{folder_name}/pred.npy")
+    data = np.load(f"{path}/{folder_name}/data.npy")
+    gt = np.load(f"{path}/{folder_name}/gt.npy")
+    # --- [修改] 文件夹路径逻辑结束 ---
     print(f"Data shape: {data.shape}, Pred shape: {pred.shape}, GT shape: {gt.shape}")
 
     # Load the starting date from file and convert to Timestamp
-    with open(f"{path}/{file_name}_{anomaly_type}/first_date.txt", "r") as f:
+    with open(f"{path}/{folder_name}/first_date.txt", "r") as f:
         first_date_str = f.read().strip()
     first_date = pd.Timestamp(first_date_str)
 
@@ -157,7 +174,26 @@ def plot_results(file_name: str, anomaly_id: int):
 
     #* Anomaly Regions with Padded Visualization
     # Define the initial threshold and a padding constant (K) in index units
-    THRESHOLD_INIT = 1
+    
+    # --- Auto-configured Threshold ---
+    try:
+        th_path = f"{path}/{folder_name}/threshold.npy"
+        if os.path.exists(th_path):
+            loaded_th = np.load(th_path)
+            # 因为 new_pred 是多个窗口叠加累加的，所以阈值大约需要乘以窗口大小
+            # window_size = data.shape[1] (在下面定义，这里先预估或稍后调整)
+            # 这里我们先保守地使用加载阈值的 3 倍 (假设部分重叠) 或直接给一个较小的默认值
+            # 更稳妥的方式：直接统计 new_pred 的分布
+            THRESHOLD_INIT = float(loaded_th) * data.shape[1] 
+            print(f"Loaded threshold from file: {loaded_th}, scaled to: {THRESHOLD_INIT}")
+        else:
+            THRESHOLD_INIT = 1
+            print("Threshold file not found, using default: 1")
+    except Exception as e:
+        print(f"Error loading threshold: {e}, using default: 1")
+        THRESHOLD_INIT = 1
+    # --------------------------------
+    
 
     # Lists to store the plotted regions for the core anomaly and the padded region
     anomaly_regions_core = [[] for _ in range(len_features)]
@@ -242,12 +278,12 @@ def plot_results(file_name: str, anomaly_id: int):
     threshold_slider.on_changed(update)
 
     # Add overall figure title and x-axis label for clarity
-    fig.suptitle(f"{file_name} - {anomaly_types[anomaly_type]}", fontsize=16)
+    fig.suptitle(f"{file_name} - {anomaly_types[anomaly_type]}" if anomaly_type in anomaly_types else file_name, fontsize=16)
     plt.xlabel("Time", fontsize=14)
     # Rotate x-axis labels and move to the right for better visibility
     for ax in axes:
         plt.setp(ax.xaxis.get_majorticklabels(), rotation=45, ha="right")
-    plt.show()
+    plt.savefig(f"{file_name}_results.png"); print(f"图表已保存至: {os.getcwd()}/{file_name}_results.png")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Plot the results of the anomaly detection model.")

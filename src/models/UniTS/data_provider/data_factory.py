@@ -1,7 +1,7 @@
 from data.PREATHOMEDataset import PREATHOMEFeaturesUniTS  # nopep8
 from data.ATHOMEDataset import ATHOMEFeaturesUniTS  # nopep8
 from data.ATHOMESleepDataset import ATHOMESleepUniTS  # nopep8
-
+from data.FeaturesDataset import FeaturesUniTS  # nopep8
 import torch
 from torch.utils.data import DataLoader, Subset
 from torch.utils.data.distributed import DistributedSampler
@@ -61,6 +61,18 @@ def data_provider(args, config, flag, ddp=False):  # args,
             )
             config['seq_to_impute'] = data_set.seq_to_impute
             config['main_features_idxs'] = data_set.main_features_idxs
+        # --- 在这里插入新代码 ---
+        elif config['data'] in ['WESAD', 'DREAMER', 'HCI']:
+            data_set = FeaturesUniTS(
+                dataset=config['data'],
+                win_size=win_size,
+                flag=flag,
+                k=args.k,
+                source=args.source,
+                confounding=args.confounding,
+                step=args.step
+            )
+        # --- 新代码结束 ---
         else:
             raise ValueError(f"Data {config['data']} not supported")
 

@@ -12,10 +12,10 @@ def main():
     preprocess_wesad()
 
     # Preprocess DREAMER dataset
-    preprocess_dreamer()
+    #preprocess_dreamer()
 
     # Preprocess HCI dataset
-    preprocess_hci()
+    #preprocess_hci()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 task_dataset:
     WESAD:
+        task_name: anomaly_detection
         dataset: WESAD
         data: WESAD
         embed: timeF
